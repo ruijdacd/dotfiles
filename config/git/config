@@ -1,0 +1,8 @@
+[push]
+	autoSetupRemote = true
+[core]
+	pager = ~/.local/bin/dots-git-pager
+[interactive]
+	diffFilter = ~/.local/bin/dots-git-pager --color-only
+[delta]
+	navigate = true

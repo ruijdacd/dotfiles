@@ -1,0 +1,9 @@
+{
+  "Log": {
+    "prefix": "log",
+    "body": [
+      "console.log(\"$0\", $0)"
+    ],
+    "description": "Logs to console"
+  }
+}

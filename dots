@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+script=$0
+if [ -L "$script" ]; then script=$(readlink "$script"); fi
+root=$(CDPATH='' cd "$(dirname "$script")" && pwd -P)
+if [ "${1:-}" = bootstrap ]; then
+  if [ "$#" -ne 1 ]; then echo 'bootstrap takes no options.' >&2; exit 2; fi
+  exec "$root/install.sh"
+fi
+if ! command -v node >/dev/null || ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 24 ? 1 : 0)' || [ ! -d "$root/node_modules/@clack/prompts" ] || [ ! -d "$root/node_modules/jsonc-parser" ]; then
+  echo 'dots needs Node 24+ and its locked dependencies. See README.md or run ./dots bootstrap.' >&2
+  exit 1
+fi
+exec node "$root/src/cli.ts" "$@"

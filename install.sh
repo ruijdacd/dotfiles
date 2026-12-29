@@ -1,32 +1,14 @@
 #!/bin/sh
-
-echo "Setting up your Mac..."
-
-# Check for Homebrew and install if we don't have it
-if test ! $(which brew); then
-  /usr/bin/ruby -e "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install)"
-fi
-
-# Update Homebrew recipes
-brew update
-
-# Install all our dependencies with bundle (See Brewfile)
-brew tap homebrew/bundle
-brew bundle
-
-# Make ZSH the default shell environment
-chsh -s $(which zsh)
-
-# Create a Sites directory
-# This is a default directory for macOS user accounts but doesn't comes pre-installed
-mkdir $HOME/Projects
-mkdir $HOME/Sites
-
-# Removes .zshrc from $HOME (if it exists) and symlinks the .zshrc file from the .dotfiles
-rm -rf $HOME/.zshrc
-ln -s $HOME/.dotfiles/.zshrc $HOME/.zshrc
-
-
-# Set macOS preferences
-# We will run this last because this will reload the shell
-source .macos
+# Prepare the CLI only. Do not apply a profile or modify startup files.
+set -eu
+cd "$(dirname "$0")"
+if [ "$(uname -s)" != Darwin ]; then echo 'This setup requires macOS.' >&2; exit 1; fi
+if ! xcode-select -p >/dev/null 2>&1; then echo 'Run xcode-select --install first.' >&2; exit 1; fi
+if ! command -v brew >/dev/null; then echo 'Install Homebrew from https://brew.sh and add it to PATH first.' >&2; exit 1; fi
+printf 'Prepare mise, Node 24 and the locked CLI dependencies? [y/N] '
+read -r reply
+case "$reply" in y|Y|yes) ;; *) exit 0 ;; esac
+if ! command -v mise >/dev/null; then brew install mise; fi
+mise install node@24
+mise exec node@24 -- npm ci --ignore-scripts --no-audit --no-fund
+printf '%s\n' 'Prepared. Run mise exec node@24 -- ./dots to review your Mac.'
