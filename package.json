@@ -10,6 +10,7 @@
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
+    "@clack/core": "1.6.1",
     "@clack/prompts": "1.9.1",
     "jsonc-parser": "3.3.1"
   },

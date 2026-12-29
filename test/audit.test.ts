@@ -94,7 +94,7 @@ test('matching Zed JSONC is backed up before linking; apply does not adopt', (t)
   assert.throws(() => adopt(paths, link))
 })
 
-test('adoption rejects changed files, invalid JSON, symlinks and local settings', (t) => {
+test('adoption rejects changed files, invalid JSON and symlinks', (t) => {
   const { paths, put, inspect } = fixture(t)
   const target = '.config/zed/settings.json'
   const original = readFileSync(join(paths.root, 'config/zed/settings.json'), 'utf8')
@@ -103,7 +103,7 @@ test('adoption rejects changed files, invalid JSON, symlinks and local settings'
   for (const value of [
     '{',
     original + ' invalid',
-    JSON.stringify({ ...JSON.parse(original), local: true }),
+    JSON.stringify({ ...JSON.parse(original), tab_size: 12 }),
   ]) {
     put(target, value)
     assert.throws(() => adopt(paths, link))
@@ -143,7 +143,7 @@ test('selection cannot adopt JSON containing a duplicate key, or a partial docum
   assert.equal(inspect('zed@preview').adoptable.length, 0)
 })
 
-test('a conflicting mise cannot execute runtime or Poetry setup', (t) => {
+test('a conflicting mise cannot execute runtime setup', (t) => {
   const { put, inspect } = fixture(t)
   put('outside/mise')
   put('brew/bin/mise')
@@ -160,4 +160,38 @@ test('only executable files in absolute directories count', (t) => {
   writeFileSync(target, 'not executable', { mode: 0o600 })
   paths.searchPath?.push('relative')
   assert(inspect('git').actions.some((a) => 'command' in a && a.command.at(-1) === 'git'))
+})
+
+test('installed tools outside PATH need review, not another install', (t) => {
+  const { put, inspect, paths } = fixture(t)
+  put('.opencode/bin/opencode')
+  put('brew/opt/vp/receipt')
+  const vp = put('brew/bin/vp')
+  mkdirSync(join(paths.home, '.vite-plus/bin'), { recursive: true })
+  symlinkSync(vp, join(paths.home, '.vite-plus/bin/vp'))
+  const result = inspect('opencode', vite)
+  assert.deepEqual(result.review, ['opencode: installed but not on PATH.'])
+  assert(!result.actions.some((a) => 'command' in a))
+  paths.searchPath?.push(join(paths.home, '.opencode/bin'))
+  assert.deepEqual(inspect('opencode', vite).review, [])
+  paths.searchPath = []
+  assert.deepEqual(inspect(vite).review, ['vp: installed but not on PATH.'])
+})
+
+test('Zed can keep private top-level settings when all portable values match', (t) => {
+  const { paths, put, inspect } = fixture(t)
+  const source = join(paths.root, 'config/zed/settings.json')
+  const portable = JSON.parse(readFileSync(source, 'utf8'))
+  const file = '.config/zed/settings.json'
+  const local = { ...portable, local: true }
+  const target = put(file, '// local only\n' + JSON.stringify(local))
+  const result = inspect('zed@preview')
+  assert.deepEqual(result.review, [])
+  assert(result.external.some((s) => s.includes(file)))
+  assert.equal(result.adoptable.length, 0)
+  assert.throws(() => adopt(paths, { source, target }))
+  put(file, JSON.stringify({ ...local, tab_size: 12 }))
+  assert.equal(inspect('zed@preview').review.length, 1)
+  put(file, JSON.stringify({ ...local, tab_size: undefined }))
+  assert.equal(inspect('zed@preview').review.length, 1)
 })

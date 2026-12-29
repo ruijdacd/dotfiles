@@ -2,7 +2,7 @@ export const vite = 'voidzero-dev/vite-plus/vp'
 
 export type Profile = 'personal' | 'work'
 export type Group = 'essential' | 'work' | 'optional' | 'workOptional' | 'experiment'
-export type Desktop = 'spaceman' | 'dinky' | 'snug' | 'none'
+export type Desktop = 'spaceman' | 'snug' | 'none'
 export type Package = {
   id: string
   name: string
@@ -180,11 +180,6 @@ export const catalog: Package[] = [
 
 export const desktops: Record<Desktop, Package[]> = {
   spaceman: [app('essential', 'anomaly-spaceman', 'Spaceman', 'Spaceman', 'anomaly.spaceman')],
-  dinky: [
-    app('experiment', 'mikker/tap/dinky', 'Dinky', 'dinky'),
-    { group: 'experiment', id: 'felixkratz/formulae/sketchybar', name: 'SketchyBar', kind: 'formula' },
-    { group: 'experiment', id: 'font-sketchybar-app-font', name: 'SketchyBar app font', kind: 'cask' },
-  ],
   snug: [
     {
       group: 'experiment',
@@ -213,6 +208,8 @@ export function defaults(profile: Profile): Selection {
 
 export function parseSelection(text: string): Selection {
   const value = JSON.parse(text)
+  // Read old selections without rewriting the file during a preview.
+  if (value?.desktop === 'dinky') value.desktop = 'spaceman'
   if (
     !value ||
     !['personal', 'work'].includes(value.profile) ||

@@ -1,5 +1,5 @@
 import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { catalog, desktops, vite, type Package } from './catalog.ts'
 import type { Paths } from './files.ts'
 import type { Query } from './plan.ts'
@@ -53,7 +53,11 @@ function executables(paths: Paths, command: string) {
   return found
 }
 
-export type Detection = { state: 'managed' | 'external' | 'missing' | 'conflict'; detail?: string }
+export type Detection = {
+  state: 'managed' | 'external' | 'missing' | 'conflict'
+  detail?: string
+  offPath?: string
+}
 
 export function inventory(paths: Paths, query: Query) {
   const apps = applications(paths)
@@ -93,17 +97,18 @@ export function inventory(paths: Paths, query: Query) {
         ? existsSync(join(paths.prefix, 'opt', token)) ||
           (item.id === vite && existsSync(join(paths.prefix, 'opt/vite-plus')))
         : receipt
-    if (item.id === 'font-sketchybar-app-font') {
-      if (existsSync(join(paths.home, 'Library/Fonts/sketchybar-app-font.ttf')))
-        return { state: managed ? 'managed' : 'external' }
-      return { state: managed ? 'conflict' : 'missing', detail: 'check the font installation' }
-    }
     // Keg-only database packages are not interchangeable with a random psql on PATH.
     if (item.id === 'libpq' || item.id.startsWith('postgresql@') || item.id === 'git-delta') {
       return { state: managed ? 'managed' : 'missing' }
     }
-    const found = executables(paths, item.command ?? token)
-    const locations = [...found.values()]
+    const command = item.command ?? token
+    const locations = [...executables(paths, command).values()]
+    // Fallback locations prevent a duplicate install, but the shell only searches PATH.
+    const offPath =
+      paths.searchPath &&
+      !paths.searchPath.some((dir) => isAbsolute(dir) && locations.includes(resolve(dir, command)))
+        ? command
+        : undefined
     // macOS keeps these fallbacks even after a Homebrew installation.
     const primary = locations.filter((path) => !path.startsWith('/usr/bin/'))
     if (primary.length > 1) {
@@ -114,9 +119,9 @@ export function inventory(paths: Paths, query: Query) {
       if (item.kind === 'cask' && !existsSync(join(paths.prefix, 'bin', item.command ?? token))) {
         return { state: 'conflict', detail: 'stale Homebrew receipt' }
       }
-      return { state: 'managed' }
+      return { state: 'managed', offPath }
     }
-    if (locations.length) return { state: 'external', detail: display(primary[0] ?? locations[0]) }
+    if (locations.length) return { state: 'external', detail: display(primary[0] ?? locations[0]), offPath }
     return { state: 'missing' }
   }
 

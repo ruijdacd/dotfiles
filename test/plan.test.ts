@@ -63,7 +63,22 @@ test('profiles use a single catalog and only one desktop preset', () => {
   assert(available('work').some((p) => p.id === 'opencode-desktop'))
   assert(personal.some((p) => p.id === 'helium-browser'))
   assert(!all.some((p) => ['snug', 'helium', 'spaceman', 'mysql', 'postgresql@13', 'ghostty'].includes(p.id)))
-  assert.deepEqual(packages({ ...pick(), desktop: 'dinky' }), desktops.dinky)
+  assert.deepEqual(packages({ ...pick(), desktop: 'spaceman' }), desktops.spaceman)
+})
+
+test('retired desktop selections use Spaceman without changing other choices or writing on read', (t) => {
+  const paths = fixture(t)
+  const saved = { ...pick('fish', 'mise'), profile: 'work', desktop: 'dinky', yarn: true }
+  const text = JSON.stringify(saved)
+  put(selectionPath(paths), text)
+  const selection = load(paths)
+  assert.deepEqual(selection, { ...saved, desktop: 'spaceman' })
+  const desktop = plan(paths, selection, empty, 'desktop')
+  assert.deepEqual(
+    desktop.actions.map((a) => a.label),
+    ['Install Spaceman', 'Link ~/Library/Application Support/Spaceman/config.toml'],
+  )
+  assert.equal(readFileSync(selectionPath(paths), 'utf8'), text)
 })
 
 test('status planning never writes to home or executes installers', (t) => {
@@ -97,15 +112,15 @@ test('selections persist locally, and invalid choices fail closed', (t) => {
 
 test('only missing files are linked; a second pass is a no-op', (t) => {
   const paths = fixture(t)
-  const selection = { ...pick('fish', 'starship', 'zed@preview'), desktop: 'dinky' as const }
+  const selection = pick('fish', 'starship', 'zed@preview')
   const result = plan(paths, selection, empty)
   const actions = result.actions.filter((a) => 'link' in a)
-  assert(actions.some((a) => a.link.target.endsWith('sketchybarrc')))
+  assert(actions.some((a) => a.link.target.endsWith('starship.toml')))
   assert(actions.every((a) => !a.link.target.includes('30-work')))
   apply(paths, actions)
   assert(!plan(paths, selection, empty).actions.some((a) => 'link' in a))
   assert(plan(paths, pick(), empty).review.some((n) => n.includes('No longer selected')))
-  assert(existsSync(join(paths.home, '.config/dinky/dinky.toml')))
+  assert(existsSync(join(paths.home, '.config/starship.toml')))
 })
 
 test('preserve existing files, unrelated links and dangling links, including races', (t) => {
@@ -152,10 +167,9 @@ test('detect external applications, mismatched bundles and stale casks without a
   assert.deepEqual(inventory(paths, empty).unmanaged(), ['Unlisted.app'])
 })
 
-test('work defaults protect old databases, Poetry and shell links', (t) => {
+test('work defaults protect old databases and shell links and never reinstall Poetry', (t) => {
   const paths = fixture(t)
   put(join(paths.prefix, 'var/postgresql@13/PG_VERSION'), '13')
-  put(join(paths.home, '.local/bin/poetry'))
   symlinkSync('.mac-setup/dotfiles/.zshrc', join(paths.home, '.zshrc'))
   const work = { ...defaults('work'), yarn: true }
   const result = plan(paths, work, () => '{"node":[{"installed":true}]}')
@@ -175,7 +189,7 @@ test('work defaults protect old databases, Poetry and shell links', (t) => {
     ),
   )
   assert(result.actions.some((a) => 'link' in a && a.link.source.endsWith('30-work.fish')))
-  assert(diagnostics(paths, work, empty).some((n) => n.includes('.zshrc')))
+  assert(diagnostics(paths, empty).some((n) => n.includes('.zshrc')))
 })
 
 test('macOS preferences are separate from the package plan and do not change security settings', () => {

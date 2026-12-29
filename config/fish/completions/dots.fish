@@ -2,3 +2,4 @@ complete -c dots -f -n 'not __fish_seen_subcommand_from status apps desktop adop
 complete -c dots -f -l profile -xa 'personal work'
 complete -c dots -f -l dry-run -d 'Preview without changing anything'
 complete -c dots -f -s v -l verbose -d 'List package locations and proposed commands'
+complete -c dots -f -n '__fish_seen_subcommand_from apply' -l only -xa 'packages runtimes shell git editor desktop' -d 'Limit changes to one stage'

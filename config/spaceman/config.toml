@@ -1,0 +1,76 @@
+# Spaceman configuration.
+version = 1
+
+[settings]
+menu_bar_icon = "off"
+
+[settings.gaps]
+inner = 4
+top = 4
+bottom = 4
+left = 4
+right = 4
+
+[labs]
+activity = true
+menu_bar_icon_style = true
+
+[[rules]]
+bundle_id = "net.imput.helium"
+action = "route"
+workspace = 1
+windows = "all"
+
+[[rules]]
+bundle_id = "com.zed-industries.delta"
+action = "route"
+workspace = 1
+windows = "all"
+
+[[rules]]
+bundle_id = "dev.zed.Zed-Preview"
+action = "route"
+workspace = 1
+windows = "all"
+
+[[rules]]
+bundle_id = "com.tinyspeck.slackmacgap"
+action = "route"
+workspace = 2
+windows = "all"
+
+[[rules]]
+bundle_id = "ru.keepcoder.Telegram"
+action = "route"
+workspace = 2
+windows = "all"
+
+[[rules]]
+bundle_id = "com.hnc.Discord"
+action = "route"
+workspace = 2
+windows = "all"
+
+[[rules]]
+bundle_id = "com.riangle.nimbra"
+action = "route"
+workspace = 2
+windows = "all"
+
+[[rules]]
+bundle_id = "com.figma.Desktop"
+action = "route"
+workspace = 3
+windows = "all"
+
+[[rules]]
+bundle_id = "design.elyx.app"
+action = "route"
+workspace = 3
+windows = "all"
+
+[[rules]]
+bundle_id = "com.linear"
+action = "route"
+workspace = 4
+windows = "all"

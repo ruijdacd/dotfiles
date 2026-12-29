@@ -66,7 +66,7 @@ export function diff(paths: Paths, s: Selection) {
   }
 }
 
-export function diagnostics(paths: Paths, s: Selection, query: Query) {
+export function diagnostics(paths: Paths, query: Query) {
   const notes: string[] = []
   const oldLinks = ['.zprofile', '.zshrc'].filter((file) => {
     const path = join(paths.home, file)
@@ -89,8 +89,6 @@ export function diagnostics(paths: Paths, s: Selection, query: Query) {
   if (!existsSync(join(bin, 'brew'))) notes.push('Homebrew is missing. See https://brew.sh.')
   if (query(['/usr/bin/xcode-select', '-p']) === undefined)
     notes.push('Check Xcode Command Line Tools: xcode-select --install')
-  if (s.desktop === 'dinky')
-    notes.push('Pause Spaceman and JankyBorders before opening Dinky. Check dinky doctor.')
   const timezone = query(['/usr/bin/readlink', '/etc/localtime'])
   if (!timezone?.endsWith('/Europe/Lisbon')) notes.push('Check time zone: Europe/Lisbon.')
   return notes

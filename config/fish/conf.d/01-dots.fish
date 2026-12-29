@@ -7,6 +7,8 @@ for prefix in /opt/homebrew /usr/local
     end
 end
 fish_add_path -g ~/.cargo/bin ~/.local/bin
+# Prefer Homebrew. Keep standalone tools available without shadowing mise.
+fish_add_path -g --append ~/.opencode/bin ~/.vite-plus/bin
 set -gx UV_PYTHON_DOWNLOADS never
 set -gx VP_NODE_MANAGER no
 set -gx VP_PM_MANAGER no
@@ -38,7 +40,7 @@ if status is-interactive
         set -p fish_function_path $plugin/functions
         set -p fish_complete_path $plugin/completions
         source $plugin/conf.d/fzf.fish
-        # Keep the native history pager and avoid conflicts with Dinky.
+        # Keep the native history pager.
         fzf_configure_bindings --history= --variables=
     end
 else if command -q mise

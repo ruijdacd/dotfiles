@@ -13,6 +13,7 @@ import {
 import { dirname, join, resolve, basename } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { parseTree, getNodeValue, type Node, type ParseError } from 'jsonc-parser'
+import type { Stage } from './stages.ts'
 import { defaults, parseSelection, type Selection } from './catalog.ts'
 
 export type Paths = { root: string; home: string; prefix: string; apps: string; searchPath?: string[] }
@@ -35,7 +36,7 @@ export function save(paths: Paths, selection: Selection) {
 }
 
 export type Link = { source: string; target: string }
-export type FileState = 'linked' | 'missing' | 'matching' | 'conflict' | 'blocked'
+export type FileState = 'linked' | 'missing' | 'matching' | 'local' | 'conflict' | 'blocked'
 
 // A symlinked parent might point to another dotfiles checkout. Never write through it.
 function blockedParent(home: string, target: string) {
@@ -55,22 +56,30 @@ function validTree(node: Node): boolean {
   return children.every(validTree)
 }
 
-function equivalent(link: Link) {
+function compareFile(link: Link): FileState {
   const local = readFileSync(link.target)
   const source = readFileSync(link.source)
-  if (!link.source.endsWith('.json')) return local.equals(source)
+  if (!link.source.endsWith('.json')) return local.equals(source) ? 'matching' : 'conflict'
   const errors: ParseError[] = []
   const parse = (bytes: Buffer) => parseTree(bytes.toString('utf8'), errors, { allowTrailingComma: true })
   const a = parse(local),
     b = parse(source)
-  return (
-    a &&
-    b &&
-    !errors.length &&
-    validTree(a) &&
-    validTree(b) &&
-    isDeepStrictEqual(getNodeValue(a), getNodeValue(b))
-  )
+  if (!a || !b || errors.length || !validTree(a) || !validTree(b)) return 'conflict'
+  const actual = getNodeValue(a)
+  const expected = getNodeValue(b)
+  if (isDeepStrictEqual(actual, expected)) return 'matching'
+  // Keep local Zed keys private. Only exact matches are eligible for adoption.
+  if (
+    link.source.endsWith('/zed/settings.json') &&
+    a.type === 'object' &&
+    b.type === 'object' &&
+    Object.keys(expected).every(
+      (key) => Object.hasOwn(actual, key) && isDeepStrictEqual(actual[key], expected[key]),
+    )
+  ) {
+    return 'local'
+  }
+  return 'conflict'
 }
 
 export function fileState(home: string, link: Link): FileState {
@@ -80,8 +89,8 @@ export function fileState(home: string, link: Link): FileState {
   if (!entry) return 'missing'
   if (entry.isSymbolicLink() && resolve(dirname(link.target), readlinkSync(link.target)) === link.source)
     return 'linked'
-  if (entry.isFile() && equivalent(link)) return 'matching'
-  return entry.isFile() || entry.isSymbolicLink() ? 'conflict' : 'blocked'
+  if (entry.isFile()) return compareFile(link)
+  return entry.isSymbolicLink() ? 'conflict' : 'blocked'
 }
 
 // Move the exact original (including comments and permissions) into a private directory.
@@ -121,20 +130,23 @@ export function linkMissing(home: string, link: Link) {
 }
 
 // Link individual files, not whole directories that also contain history and local state.
-export function links(paths: Paths, s: Selection) {
+export function links(paths: Paths, s: Selection, only?: Stage) {
+  const include = (stage: Stage) => !only || only === stage
   const config = join(paths.root, 'config')
-  const result: Link[] = [{ source: join(paths.root, 'dots'), target: join(paths.home, '.local/bin/dots') }]
+  const result: Link[] = []
+  if (include('shell'))
+    result.push({ source: join(paths.root, 'dots'), target: join(paths.home, '.local/bin/dots') })
   const add = (path: string) =>
     result.push({ source: join(config, path), target: join(paths.home, '.config', path) })
-  if (s.ids.includes('fish')) {
+  if (include('shell') && s.ids.includes('fish')) {
     add('fish/conf.d/01-dots.fish')
     add('fish/conf.d/20-shortcuts.fish')
     if (s.profile === 'work') add('fish/conf.d/30-work.fish')
     for (const name of ['gcd', 'grm', 'kp', 'mkcd']) add(`fish/functions/${name}.fish`)
     add('fish/completions/dots.fish')
   }
-  if (s.ids.includes('starship')) add('starship.toml')
-  if (s.ids.includes('git')) {
+  if (include('shell') && s.ids.includes('starship')) add('starship.toml')
+  if (include('git') && s.ids.includes('git')) {
     add('git/ignore')
     if (s.ids.includes('git-delta')) {
       result.push({
@@ -144,19 +156,21 @@ export function links(paths: Paths, s: Selection) {
       add('git/config')
     }
   }
-  if (s.ids.includes('zed@preview')) {
+  if (include('editor') && s.ids.includes('zed@preview')) {
     add('zed/settings.json')
     add('zed/keymap.json')
     add('zed/snippets/snippets.json')
   }
-  if (s.ids.includes('mise')) {
+  if (include('runtimes') && s.ids.includes('mise')) {
     add('mise/conf.d/dots.toml')
     if (s.profile === 'work') add('mise/conf.d/dots-go.toml')
     if (s.yarn) add('mise/conf.d/dots-yarn.toml')
   }
-  if (s.desktop === 'dinky') {
-    add('dinky/dinky.toml')
-    for (const file of ['sketchybarrc', 'system.sh', 'workspaces.sh']) add(`sketchybar/${file}`)
+  if (include('desktop') && s.desktop === 'spaceman') {
+    result.push({
+      source: join(config, 'spaceman/config.toml'),
+      target: join(paths.home, 'Library/Application Support/Spaceman/config.toml'),
+    })
   }
   return result
 }

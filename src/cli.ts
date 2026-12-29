@@ -8,6 +8,8 @@ import { adopt, load, save, selectionPath, type Paths } from './files.ts'
 import { apply, diagnostics, diff, macPreferences, reader } from './host.ts'
 import { plan, type Action, type Plan } from './plan.ts'
 import { inventory } from './inventory.ts'
+import { pickPackages, selectionChanges } from './selection.ts'
+import { parseStage, stages } from './stages.ts'
 
 const help = `dots [command] [--profile personal|work] [--dry-run] [--verbose]
 
@@ -19,6 +21,7 @@ const help = `dots [command] [--profile personal|work] [--dry-run] [--verbose]
   doctor     Check migration risks and show uncatalogued apps
   update     List available Homebrew updates for the selection
   apply      Confirm the plan to install missing tools and create missing links
+             --only ${stages.join('|')}
   macos      Review and confirm optional macOS preferences separately
   bootstrap  Prepare Node and dependencies via install.sh (separate from apply)`
 
@@ -32,8 +35,8 @@ const paths: Paths = {
 }
 const query = reader(paths)
 
-function answer<T>(value: T | typeof ui.CANCEL_SYMBOL): T {
-  if (ui.isCancel(value)) {
+function answer<T>(value: T | typeof ui.CANCEL_SYMBOL | undefined): T {
+  if (value === undefined || ui.isCancel(value)) {
     ui.cancel('Cancelled.')
     process.exit(0)
   }
@@ -45,7 +48,7 @@ function interactive() {
     throw new Error('Use an interactive terminal or --dry-run.')
 }
 
-async function choose(s: Selection, desktop: boolean): Promise<Selection> {
+async function choose(s: Selection, desktop: boolean, explicitProfile: boolean): Promise<Selection> {
   interactive()
   if (desktop) {
     const pick = answer(
@@ -54,7 +57,6 @@ async function choose(s: Selection, desktop: boolean): Promise<Selection> {
         initialValue: s.desktop,
         options: [
           { value: 'spaceman', label: 'Spaceman' },
-          { value: 'dinky', label: 'Dinky + SketchyBar', hint: 'experimental, manual activation' },
           { value: 'snug', label: 'Snug', hint: 'manual installation' },
           { value: 'none', label: 'Do not manage the desktop' },
         ],
@@ -62,16 +64,18 @@ async function choose(s: Selection, desktop: boolean): Promise<Selection> {
     )
     return { ...s, desktop: pick }
   }
-  const profile = answer(
-    await ui.select({
-      message: 'Which profile?',
-      initialValue: s.profile,
-      options: [
-        { value: 'personal', label: 'Personal' },
-        { value: 'work', label: 'Work' },
-      ] as const,
-    }),
-  )
+  const profile = explicitProfile
+    ? s.profile
+    : answer(
+        await ui.select({
+          message: 'Which profile?',
+          initialValue: s.profile,
+          options: [
+            { value: 'personal', label: 'Personal' },
+            { value: 'work', label: 'Work' },
+          ] as const,
+        }),
+      )
   const initial = s.profile === profile ? s : defaults(profile)
   const options: Record<string, { value: string; label: string; hint: string }[]> = {}
   const { detect } = inventory(paths, query)
@@ -79,15 +83,7 @@ async function choose(s: Selection, desktop: boolean): Promise<Selection> {
     const group = (options[groups[p.group]] ??= [])
     group.push({ value: p.id, label: p.name, hint: `${p.kind} · ${detect(p).state}` })
   }
-  const ids = answer(
-    await ui.groupMultiselect<string>({
-      message: 'Select packages to manage. Switching profiles starts from defaults.',
-      options,
-      initialValues: initial.ids,
-      required: false,
-      maxItems: 14,
-    }),
-  )
+  const ids = answer(await pickPackages(options, initial.ids))
   const yarn =
     ids.includes('mise') &&
     answer(await ui.confirm({ message: 'Include Yarn through mise?', initialValue: initial.yarn }))
@@ -155,6 +151,7 @@ async function main() {
     allowPositionals: true,
     options: {
       profile: { type: 'string' },
+      only: { type: 'string', multiple: true },
       'dry-run': { type: 'boolean' },
       verbose: { type: 'boolean', short: 'v' },
       help: { type: 'boolean', short: 'h' },
@@ -171,6 +168,7 @@ async function main() {
   const profile = values.profile
   if (profile !== undefined && profile !== 'personal' && profile !== 'work')
     throw new Error('Choose personal or work.')
+  const only = parseStage(cmd, values.only)
   const saved = load(paths)
   const s =
     profile !== undefined && profile !== saved.profile
@@ -178,7 +176,7 @@ async function main() {
       : saved
   const dry = values['dry-run'] ?? false
   const verbose = values.verbose ?? false
-  console.log(`dots · ${s.profile} · ${s.desktop}${dry ? ' · preview' : ''}`)
+  console.log(`dots · ${s.profile} · ${s.desktop}${only ? ` · ${only}` : ''}${dry ? ' · preview' : ''}`)
   if (cmd === 'diff') return diff(paths, s)
   if (cmd === 'status' || cmd === 'doctor') {
     const edits = query([
@@ -208,14 +206,13 @@ async function main() {
     return console.log(`${updates.length} selected updates in Homebrew metadata. Nothing installed.`)
   }
   if (cmd === 'apps' || cmd === 'desktop') {
-    const selection = await choose(s, cmd === 'desktop')
-    const names = packages(selection).map((p) => p.name)
-    ui.note(
-      names.join(', ') || 'No packages',
-      `${selection.profile} · ${selection.desktop}${selection.yarn ? ' · Yarn' : ''}`,
-    )
+    const selection = await choose(s, cmd === 'desktop', profile !== undefined)
+    const changes = selectionChanges(saved, selection)
+    const exists = existsSync(selectionPath(paths))
+    if (!changes.length && exists) return ui.outro('Selection unchanged.')
+    ui.log.info(changes.length ? changes.join('\n') : 'Using the default selection.')
+    if (dry) return ui.outro('Preview only. No changes saved.')
     if (
-      !dry &&
       answer(
         await ui.confirm({ message: `Save this selection to ${selectionPath(paths)}?`, initialValue: false }),
       )
@@ -235,12 +232,12 @@ async function main() {
     actions = macPreferences(query)
     console.log('Set the time zone to Europe/Lisbon manually if needed. No change to the Dock visibility.')
   } else {
-    const result = plan(paths, s, query)
+    const result = plan(paths, s, query, only)
     if (cmd === 'adopt') return adoptMatching(result, dry)
     actions = result.actions
     summary(result, verbose, cmd === 'apply')
     if (cmd === 'doctor') {
-      for (const note of diagnostics(paths, s, query)) console.log(`  ! ${note}`)
+      for (const note of diagnostics(paths, query)) console.log(`  ! ${note}`)
       const outside = inventory(paths, query).unmanaged()
       console.log(
         `Outside the catalog: ${outside.length} apps (no action)${verbose ? ': ' + outside.join(', ') : ''}`,
