@@ -1,0 +1,14 @@
+format = "$username$hostname$directory$git_branch$git_status$git_state$cmd_duration$jobs$line_break$character"
+
+[hostname]
+ssh_only = true
+
+[git_branch]
+format = "[$branch]($style) "
+
+[cmd_duration]
+min_time = 3000
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"

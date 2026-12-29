@@ -1,0 +1,81 @@
+# Start manually after pausing Spaceman. Keep System Integrity Protection on.
+start-at-login = false
+workspaces = 5
+default-layout = 'tiles'
+
+[workspace.1]
+layout = 'master'
+
+[workspace.1.display.built-in]
+layout = 'scrolling'
+
+[master]
+size = 0.6
+side = 'left'
+
+[scrolling]
+column-width = 0.49
+
+[gaps]
+inner = 12
+outer = { top = 44, bottom = 12, left = 12, right = 12 }
+
+[borders]
+width = 0
+active-width = 2
+active-color = '#ffcca7'
+
+[hooks]
+startup = ['exec-and-forget sketchybar --trigger dots_change']
+workspace-changed = ['exec-and-forget sketchybar --trigger dots_change']
+focus-changed = ['exec-and-forget sketchybar --trigger dots_change']
+display-changed = ['exec-and-forget sketchybar --trigger dots_change']
+
+# Browser windows stay on the workspace where they open.
+[[rules]]
+app-id-regex = '^(com\.zed-industries\.delta|dev\.zed\.Zed-Preview)$'
+run = 'move-window-to-workspace 1'
+
+[[rules]]
+app-name = '^(Slack|Telegram|Discord|Nimbra)$'
+run = 'move-window-to-workspace 2'
+
+[[rules]]
+app-name = '^(Figma|Elyx)$'
+run = 'move-window-to-workspace 3'
+
+[[rules]]
+app-name = '^Linear$'
+run = 'move-window-to-workspace 4'
+
+[[rules]]
+app-name = '^(Rex|System Settings|1Password|Raycast|CleanShot X)$'
+run = 'layout floating'
+
+[mode.main]
+alt-1 = 'workspace 1'
+alt-2 = 'workspace 2'
+alt-3 = 'workspace 3'
+alt-4 = 'workspace 4'
+alt-5 = 'workspace 5'
+alt-shift-1 = 'move-window-to-workspace 1'
+alt-shift-2 = 'move-window-to-workspace 2'
+alt-shift-3 = 'move-window-to-workspace 3'
+alt-shift-4 = 'move-window-to-workspace 4'
+alt-shift-5 = 'move-window-to-workspace 5'
+alt-tab = 'workspace-back-and-forth'
+alt-h = 'focus left'
+alt-j = 'focus down'
+alt-k = 'focus up'
+alt-l = 'focus right'
+alt-shift-h = 'move left'
+alt-shift-j = 'move down'
+alt-shift-k = 'move up'
+alt-shift-l = 'move right'
+alt-f = 'fullscreen'
+alt-shift-f = 'layout floating tiling'
+alt-m = 'swap-with-master'
+# 5% of the available stack height on a 2560 x 1440 display.
+alt-equal = 'resize height +69'
+alt-minus = 'resize height -69'
+alt-slash = 'workspace-layout master scrolling dwindle'

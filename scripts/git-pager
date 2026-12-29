@@ -1,0 +1,8 @@
+#!/bin/sh
+# The Delta app also provides a command named delta. Use the Homebrew keg.
+for prefix in "${HOMEBREW_PREFIX:-/opt/homebrew}" /usr/local; do
+  if [ -x "$prefix/opt/git-delta/bin/delta" ]; then
+    exec "$prefix/opt/git-delta/bin/delta" "$@"
+  fi
+done
+exec cat

@@ -1,0 +1,9 @@
+[tools]
+node = "24"
+pnpm = "10"
+bun = "1"
+python = "3.13"
+
+[settings]
+auto_install = false
+idiomatic_version_file_enable_tools = ["node", "pnpm", "python", "yarn"]

@@ -1,0 +1,46 @@
+[
+  {
+    "bindings": {
+      "ctrl-shift-tab": "pane::ActivatePreviousItem",
+      "ctrl-tab": "pane::ActivateNextItem",
+      "ctrl-cmd-r": "editor::RestartLanguageServer",
+      "cmd-shift-d": "editor::DuplicateLineDown",
+      "cmd-ctrl-up": "editor::MoveLineUp",
+      "cmd-ctrl-down": "editor::MoveLineDown",
+      "alt-up": "editor::SelectLargerSyntaxNode",
+      "alt-down": "editor::SelectSmallerSyntaxNode",
+      "cmd-b": "git_panel::Toggle"
+    }
+  },
+  {
+    "bindings": {
+      "ctrl-`": "workspace::ToggleBottomDock",
+      "cmd-t": "workspace::NewTerminal"
+    },
+    "context": "Terminal"
+  },
+  {
+    "bindings": {
+      "ctrl-shift-g": "editor::FindAllReferences"
+    },
+    "context": "Editor"
+  },
+  {
+    "context": "ProjectPanel && not_editing",
+    "bindings": {
+      "a": "project_panel::NewFile",
+      "A": "project_panel::NewDirectory",
+      "r": "project_panel::Rename",
+      "d": "project_panel::Delete",
+      "x": "project_panel::Cut",
+      "c": "project_panel::Copy",
+      "p": "project_panel::Paste",
+      "q": "workspace::ToggleRightDock",
+      "space e": "workspace::ToggleRightDock",
+      "ctrl-h": "workspace::ActivatePaneLeft",
+      "ctrl-l": "workspace::ActivatePaneRight",
+      "ctrl-k": "workspace::ActivatePaneUp",
+      "ctrl-j": "workspace::ActivatePaneDown"
+    }
+  }
+]
